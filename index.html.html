@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>極簡唯美倒數計時器</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Inter 與 JetBrains Mono (等寬字體確保數字跳動時不晃動) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600&family=JetBrains+Mono:wght@200;300;400&family=Noto+Sans+TC:wght@300;400;500&display=swap" rel="stylesheet">
+    <!-- 引入 Tone.js 用於生成柔和的提示音效 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    animation: {
+                        'blob': 'blob 12s infinite alternate',
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'gradient-x': 'gradient-x 6s ease infinite',
+                        'dog-hop': 'dog-hop 1.2s ease-in-out infinite',
+                        'dog-celebrate': 'dog-celebrate 0.5s ease-in-out infinite',
+                        'tail-wag': 'tail-wag 0.4s ease-in-out infinite alternate',
+                    },
+                    keyframes: {
+                        blob: {
+                            '0%': { transform: 'translate(0px, 0px) scale(1)' },
+                            '33%': { transform: 'translate(30px, -40px) scale(1.08)' },
+                            '66%': { transform: 'translate(-20px, 20px) scale(0.95)' },
+                            '100%': { transform: 'translate(0px, 0px) scale(1)' },
+                        },
+                        'gradient-x': {
+                            '0%, 100%': {
+                                'background-size': '200% 200%',
+                                'background-position': 'left center'
+                            },
+                            '50%': {
+                                'background-size': '200% 200%',
+                                'background-position': 'right center'
+                            }
+                        },
+                        'dog-hop': {
+                            '0%, 100%': { transform: 'translateY(0) scale(1, 1)' },
+                            '40%': { transform: 'translateY(-22px) scale(0.96, 1.05)' },
+                            '80%': { transform: 'translateY(2px) scale(1.04, 0.96)' }
+                        },
+                        'dog-celebrate': {
+                            '0%, 100%': { transform: 'translateY(0) rotate(-6deg) scale(1.05)' },
+                            '50%': { transform: 'translateY(-35px) rotate(6deg) scale(1.12)' }
+                        },
+                        'tail-wag': {
+                            '0%': { transform: 'rotate(-18deg)' },
+                            '100%': { transform: 'rotate(22deg)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-stone-50 text-stone-800 dark:bg-zinc-950 dark:text-stone-100 min-h-screen flex flex-col justify-between items-center overflow-hidden selection:bg-amber-200 dark:selection:bg-amber-900 transition-colors duration-700 font-sans relative">
+
+    <!-- 唯美氛圍動態光暈與可愛小狗狗背景 -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+        <div id="glow-1" class="absolute top-[-10%] left-[15%] w-[45vw] h-[45vw] max-w-[600px] max-h-[600px] bg-pink-200/40 dark:bg-pink-600/15 rounded-full mix-blend-multiply dark:mix-blend-screen filter blur-3xl animate-blob transition-colors duration-1000"></div>
+        <div id="glow-2" class="absolute bottom-[-10%] right-[15%] w-[50vw] h-[50vw] max-w-[650px] max-h-[650px] bg-sky-200/40 dark:bg-indigo-600/15 rounded-full mix-blend-multiply dark:mix-blend-screen filter blur-3xl animate-blob animation-delay-4000 transition-colors duration-1000"></div>
+
+        <!-- 左下角可愛小柴犬 (可點擊互動) -->
+        <div id="puppy-1" title="點我摸摸頭！" class="pointer-events-auto cursor-pointer absolute bottom-20 sm:bottom-10 left-4 sm:left-12 w-24 h-24 sm:w-32 sm:h-32 opacity-75 hover:opacity-100 transition-opacity duration-300 animate-dog-hop">
+            <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-md overflow-visible">
+                <!-- 搖擺的尾巴 -->
+                <path d="M25 82 Q10 65 20 55 Q30 62 32 80" fill="#F59E0B" class="origin-[28px_80px] animate-tail-wag" />
+                <!-- 身體 -->
+                <ellipse cx="52" cy="85" rx="26" ry="20" fill="#FBBF24" />
+                <ellipse cx="56" cy="87" rx="18" ry="14" fill="#FEF3C7" />
+                <!-- 前腳與後腳 -->
+                <rect x="36" y="95" width="9" height="16" rx="4.5" fill="#F59E0B" />
+                <rect x="62" y="95" width="9" height="16" rx="4.5" fill="#F59E0B" />
+                <!-- 頭部 -->
+                <circle cx="72" cy="54" r="24" fill="#FBBF24" />
+                <!-- 左右耳朵 -->
+                <polygon points="52,38 56,16 68,33" fill="#D97706" />
+                <polygon points="55,36 58,21 65,33" fill="#FDE68A" />
+                <polygon points="78,33 90,16 93,39" fill="#D97706" />
+                <polygon points="80,33 88,21 90,37" fill="#FDE68A" />
+                <!-- 臉部白色區塊 -->
+                <path d="M52 58 Q72 48 93 58 Q92 76 72 77 Q52 76 52 58 Z" fill="#FFFBEB" />
+                <!-- 眼睛與腮紅 -->
+                <circle cx="64" cy="53" r="3.2" fill="#292524" />
+                <circle cx="65" cy="52" r="1" fill="#FFFFFF" />
+                <circle cx="83" cy="53" r="3.2" fill="#292524" />
+                <circle cx="84" cy="52" r="1" fill="#FFFFFF" />
+                <ellipse cx="58" cy="60" rx="4" ry="2.2" fill="#FDA4AF" opacity="0.7" />
+                <ellipse cx="88" cy="60" rx="4" ry="2.2" fill="#FDA4AF" opacity="0.7" />
+                <!-- 鼻子與微笑嘴巴 -->
+                <ellipse cx="74" cy="60" rx="3.5" ry="2.5" fill="#292524" />
+                <path d="M69 65 Q74 69 74 63 Q74 69 79 65" fill="none" stroke="#292524" stroke-width="2" stroke-linecap="round" />
+                <!-- 紅色小項圈 -->
+                <path d="M55 72 Q72 78 88 72" fill="none" stroke="#F43F5E" stroke-width="4.5" stroke-linecap="round" />
+                <circle cx="74" cy="76" r="3" fill="#FDE047" />
+            </svg>
+        </div>
+
+        <!-- 右下角可愛小奶油狗 (可點擊互動，動作稍微錯開更生動) -->
+        <div id="puppy-2" title="汪！點我陪你專注" style="animation-delay: 0.45s;" class="pointer-events-auto cursor-pointer absolute bottom-20 sm:bottom-10 right-4 sm:right-12 w-20 h-20 sm:w-28 sm:h-28 opacity-75 hover:opacity-100 transition-opacity duration-300 animate-dog-hop">
+            <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-md overflow-visible transform -scale-x-100">
+                <!-- 搖擺的圓尾巴 -->
+                <circle cx="24" cy="76" r="7" fill="#E7E5E4" class="origin-[28px_80px] animate-tail-wag" />
+                <!-- 身體 -->
+                <ellipse cx="52" cy="86" rx="24" ry="18" fill="#F5F5F4" />
+                <!-- 腳掌 -->
+                <rect x="38" y="96" width="8" height="14" rx="4" fill="#D6D3D1" />
+                <rect x="60" y="96" width="8" height="14" rx="4" fill="#D6D3D1" />
+                <!-- 頭部 -->
+                <circle cx="72" cy="56" r="23" fill="#FAFAF9" />
+                <!-- 垂垂可愛大耳朵 -->
+                <ellipse cx="51" cy="56" rx="7" ry="15" transform="rotate(15 51 56)" fill="#A8A29E" />
+                <ellipse cx="92" cy="56" rx="7" ry="15" transform="rotate(-15 92 56)" fill="#A8A29E" />
+                <!-- 眼睛與腮紅 -->
+                <circle cx="64" cy="54" r="3" fill="#292524" />
+                <circle cx="65" cy="53" r="1" fill="#FFFFFF" />
+                <circle cx="82" cy="54" r="3" fill="#292524" />
+                <circle cx="83" cy="53" r="1" fill="#FFFFFF" />
+                <ellipse cx="58" cy="61" rx="4" ry="2.2" fill="#F9A8D4" opacity="0.7" />
+                <ellipse cx="87" cy="61" rx="4" ry="2.2" fill="#F9A8D4" opacity="0.7" />
+                <!-- 鼻子與吐出的小舌頭 -->
+                <ellipse cx="73" cy="60" rx="3.2" ry="2.2" fill="#44403C" />
+                <path d="M70 65 Q73 72 76 65" fill="#FB7185" />
+                <!-- 天藍色小項圈 -->
+                <path d="M56 73 Q72 79 87 73" fill="none" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round" />
+            </svg>
+        </div>
+    </div>
+
+    <!-- 頂部極簡導航欄 -->
+    <header class="w-full max-w-6xl px-6 py-6 flex justify-between items-center z-10">
+        <div class="flex items-center space-x-2.5 opacity-80 hover:opacity-100 transition-opacity">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+            <span class="text-sm font-medium tracking-widest uppercase text-stone-600 dark:text-stone-300">Aura Timer</span>
+        </div>
+
+        <div class="flex items-center space-x-2">
+            <!-- 音效開關按鈕 -->
+            <button id="sound-toggle" title="切換提示音效" class="p-2.5 rounded-full text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white hover:bg-stone-200/50 dark:hover:bg-zinc-800/50 transition-all focus:outline-none">
+                <!-- 開啟音效圖示 -->
+                <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+                </svg>
+                <!-- 靜音圖示 (預設隱藏) -->
+                <svg id="icon-sound-off" class="w-5 h-5 hidden text-rose-500" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75L19.5 12m0 0l2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6l4.72-4.72a.75.75 0 011.28.531V19.94a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.506-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.395C2.806 8.757 3.63 8.25 4.51 8.25H6.75z" />
+                </svg>
+            </button>
+
+            <!-- 日夜模式切換按鈕 -->
+            <button id="theme-toggle" title="切換日夜模式" class="p-2.5 rounded-full text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white hover:bg-stone-200/50 dark:hover:bg-zinc-800/50 transition-all focus:outline-none">
+                <!-- 月亮圖示 (亮色模式時顯示) -->
+                <svg id="icon-moon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
+                </svg>
+                <!-- 太陽圖示 (暗色模式時顯示) -->
+                <svg id="icon-sun" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
+                </svg>
+            </button>
+
+            <!-- 全螢幕切換按鈕 -->
+            <button id="fullscreen-toggle" title="全螢幕專注模式" class="p-2.5 rounded-full text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white hover:bg-stone-200/50 dark:hover:bg-zinc-800/50 transition-all focus:outline-none">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- 中央主要計時區塊 -->
+    <main class="flex-1 flex flex-col items-center justify-center w-full px-4 z-10 select-none">
+        
+        <!-- 狀態標籤 (可點擊編輯專注事項名稱) -->
+        <div class="mb-4 sm:mb-6 flex flex-col items-center">
+            <input type="text" id="session-label" value="專注時刻" maxlength="20" aria-label="專注標籤"
+                class="bg-transparent text-center text-sm sm:text-base tracking-[0.25em] uppercase text-stone-500 dark:text-stone-400 font-normal focus:outline-none focus:text-stone-900 dark:focus:text-white border-b border-transparent focus:border-stone-300 dark:focus:border-zinc-700 pb-1 transition-all w-64" />
+        </div>
+
+        <!-- 超大倒數計時數字顯示區 -->
+        <div id="timer-container" class="relative group cursor-pointer flex items-center justify-center my-2 sm:my-4" title="點擊可直接自訂時間">
+            <!-- 極細進度線條 (位於數字下方) -->
+            <div class="flex flex-col items-center">
+                <div id="time-display" class="font-mono font-normal tracking-tighter text-[21vw] sm:text-[18vw] md:text-[15vw] lg:text-[13.5rem] leading-none bg-gradient-to-r from-rose-500 via-amber-400 via-emerald-400 via-sky-500 to-fuchsia-500 dark:from-rose-400 dark:via-amber-300 dark:via-emerald-300 dark:via-sky-400 dark:to-fuchsia-400 bg-clip-text text-transparent animate-gradient-x drop-shadow-sm transition-transform duration-300 group-hover:scale-[1.02] tabular-nums">
+                    25:00
+                </div>
+                
+                <!-- 懸停提示：點擊設定時間 -->
+                <span id="edit-hint" class="text-xs tracking-widest text-stone-400 dark:text-stone-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300 mt-2">
+                    點擊數字可自訂時間
+                </span>
+            </div>
+        </div>
+
+        <!-- 水平極簡進度條 -->
+        <div class="w-full max-w-md sm:max-w-xl h-[3px] bg-stone-200/80 dark:bg-zinc-800/80 rounded-full overflow-hidden my-6 sm:my-8">
+            <div id="progress-bar" class="h-full bg-gradient-to-r from-rose-500 via-amber-400 via-emerald-400 to-indigo-500 w-full transition-all duration-300 ease-out rounded-full"></div>
+        </div>
+
+        <!-- 控制按鈕群組 -->
+        <div class="flex items-center space-x-5 sm:space-x-6 mt-2">
+            <!-- 重設按鈕 -->
+            <button id="reset-btn" title="重設時間" class="p-4 rounded-full bg-white/70 dark:bg-zinc-900/70 backdrop-blur-md border border-stone-200/80 dark:border-zinc-800 text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white hover:scale-105 active:scale-95 transition-all shadow-sm">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                </svg>
+            </button>
+
+            <!-- 開始 / 暫停 主按鈕 -->
+            <button id="start-pause-btn" class="px-10 py-4 rounded-full bg-stone-900 dark:bg-stone-100 text-white dark:text-zinc-950 font-medium tracking-widest text-base sm:text-lg hover:bg-stone-800 dark:hover:bg-white hover:scale-105 active:scale-95 transition-all shadow-lg shadow-stone-900/10 dark:shadow-none flex items-center space-x-3">
+                <svg id="icon-play" class="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z" />
+                </svg>
+                <svg id="icon-pause" class="w-5 h-5 fill-current hidden" viewBox="0 0 24 24">
+                    <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+                </svg>
+                <span id="start-pause-text">開始</span>
+            </button>
+
+            <!-- 增加 1 分鐘快速微調按鈕 -->
+            <button id="add-min-btn" title="增加 1 分鐘" class="px-4 py-4 rounded-full bg-white/70 dark:bg-zinc-900/70 backdrop-blur-md border border-stone-200/80 dark:border-zinc-800 text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white hover:scale-105 active:scale-95 transition-all shadow-sm font-mono text-sm">
+                +1m
+            </button>
+        </div>
+    </main>
+
+    <!-- 底部快速預設時間膠囊列 -->
+    <footer class="w-full py-8 px-4 flex flex-col items-center justify-center z-10">
+        <div class="flex flex-wrap justify-center gap-2 sm:gap-3 bg-white/60 dark:bg-zinc-900/60 backdrop-blur-md p-1.5 rounded-full border border-stone-200/60 dark:border-zinc-800/80 shadow-sm">
+            <button data-minutes="5" class="preset-btn px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white transition-all">5 分鐘</button>
+            <button data-minutes="15" class="preset-btn px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white transition-all">15 分鐘</button>
+            <button data-minutes="25" class="preset-btn active px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-stone-800 text-white dark:bg-stone-200 dark:text-zinc-900 shadow-sm transition-all">25 分鐘</button>
+            <button data-minutes="45" class="preset-btn px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white transition-all">45 分鐘</button>
+            <button data-minutes="60" class="preset-btn px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white transition-all">60 分鐘</button>
+        </div>
+        <p class="text-[11px] text-stone-400 dark:text-zinc-600 mt-3 tracking-wider hidden sm:block">
+            按 <kbd class="px-1.5 py-0.5 bg-stone-200/70 dark:bg-zinc-800 rounded text-stone-600 dark:text-stone-400 font-mono">Space</kbd> 開始/暫停 · 按 <kbd class="px-1.5 py-0.5 bg-stone-200/70 dark:bg-zinc-800 rounded text-stone-600 dark:text-stone-400 font-mono">R</kbd> 重設
+        </p>
+    </footer>
+
+    <!-- 自訂時間設定彈窗 (Modal) -->
+    <div id="custom-modal" class="fixed inset-0 bg-stone-900/30 dark:bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-3xl p-6 sm:p-8 w-full max-w-sm shadow-2xl transform scale-95 transition-transform duration-300" id="custom-modal-card">
+            <h3 class="text-lg font-medium text-center text-stone-800 dark:text-stone-100 tracking-wider mb-6">自訂倒數時間</h3>
+            
+            <div class="flex items-center justify-center space-x-3 mb-8">
+                <!-- 小時輸入 -->
+                <div class="flex flex-col items-center">
+                    <input type="number" id="input-hours" min="0" max="99" value="0" class="w-20 h-20 text-center font-mono text-3xl font-light bg-stone-100 dark:bg-zinc-800 rounded-2xl text-stone-800 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500/50">
+                    <span class="text-xs text-stone-400 mt-2">時</span>
+                </div>
+                <span class="text-2xl font-light text-stone-400 pb-6">:</span>
+                <!-- 分鐘輸入 -->
+                <div class="flex flex-col items-center">
+                    <input type="number" id="input-minutes" min="0" max="59" value="25" class="w-20 h-20 text-center font-mono text-3xl font-light bg-stone-100 dark:bg-zinc-800 rounded-2xl text-stone-800 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500/50">
+                    <span class="text-xs text-stone-400 mt-2">分</span>
+                </div>
+                <span class="text-2xl font-light text-stone-400 pb-6">:</span>
+                <!-- 秒數輸入 -->
+                <div class="flex flex-col items-center">
+                    <input type="number" id="input-seconds" min="0" max="59" value="0" class="w-20 h-20 text-center font-mono text-3xl font-light bg-stone-100 dark:bg-zinc-800 rounded-2xl text-stone-800 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500/50">
+                    <span class="text-xs text-stone-400 mt-2">秒</span>
+                </div>
+            </div>
+
+            <div class="flex space-x-3">
+                <button id="cancel-custom-btn" class="flex-1 py-3 rounded-2xl bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-stone-300 font-medium text-sm hover:bg-stone-200 dark:hover:bg-zinc-700 transition-colors">
+                    取消
+                </button>
+                <button id="save-custom-btn" class="flex-1 py-3 rounded-2xl bg-stone-900 dark:bg-stone-100 text-white dark:text-zinc-900 font-medium text-sm hover:opacity-90 transition-opacity">
+                    確定設定
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 時間結束溫柔提示訊息框 (取代 alert) -->
+    <div id="finish-toast" class="fixed top-20 left-1/2 transform -translate-x-1/2 -translate-y-4 opacity-0 pointer-events-none transition-all duration-500 z-50">
+        <div class="bg-stone-900/90 dark:bg-stone-100/95 backdrop-blur-md text-white dark:text-zinc-900 px-6 py-3.5 rounded-full shadow-xl flex items-center space-x-3">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
+            <span class="text-sm font-medium tracking-wider" id="finish-toast-text">時間到！休息一下吧</span>
+            <button id="dismiss-toast-btn" class="ml-2 text-xs underline opacity-75 hover:opacity-100">關閉</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 極簡唯美倒數計時器核心邏輯
+         * 包含精準時間戳記計算、Tone.js 柔和頌缽音效、日夜主題與全螢幕控制
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- 狀態變數 ---
+            let totalSeconds = 25 * 60;      // 總設定秒數 (預設 25 分鐘)
+            let remainingSeconds = totalSeconds; // 剩餘秒數
+            let isRunning = false;           // 是否正在計時
+            let timerInterval = null;        // 計時器 Interval ID
+            let endTimeTimestamp = null;     // 預計結束的時間戳 (防止瀏覽器背景休眠誤差)
+            let isSoundEnabled = true;       // 是否開啟提示音效
+
+            // --- DOM 元素選取 ---
+            const timeDisplay = document.getElementById('time-display');
+            const progressBar = document.getElementById('progress-bar');
+            const startPauseBtn = document.getElementById('start-pause-btn');
+            const startPauseText = document.getElementById('start-pause-text');
+            const iconPlay = document.getElementById('icon-play');
+            const iconPause = document.getElementById('icon-pause');
+            const resetBtn = document.getElementById('reset-btn');
+            const addMinBtn = document.getElementById('add-min-btn');
+            const presetBtns = document.querySelectorAll('.preset-btn');
+            const timerContainer = document.getElementById('timer-container');
+            const sessionLabel = document.getElementById('session-label');
+            const puppy1 = document.getElementById('puppy-1');
+            const puppy2 = document.getElementById('puppy-2');
+
+            // 主題、音效、全螢幕按鈕
+            const themeToggle = document.getElementById('theme-toggle');
+            const iconMoon = document.getElementById('icon-moon');
+            const iconSun = document.getElementById('icon-sun');
+            const soundToggle = document.getElementById('sound-toggle');
+            const iconSoundOn = document.getElementById('icon-sound-on');
+            const iconSoundOff = document.getElementById('icon-sound-off');
+            const fullscreenToggle = document.getElementById('fullscreen-toggle');
+
+            // 自訂時間 Modal 元素
+            const customModal = document.getElementById('custom-modal');
+            const customModalCard = document.getElementById('custom-modal-card');
+            const inputHours = document.getElementById('input-hours');
+            const inputMinutes = document.getElementById('input-minutes');
+            const inputSeconds = document.getElementById('input-seconds');
+            const cancelCustomBtn = document.getElementById('cancel-custom-btn');
+            const saveCustomBtn = document.getElementById('save-custom-btn');
+
+            // 提示訊息框
+            const finishToast = document.getElementById('finish-toast');
+            const finishToastText = document.getElementById('finish-toast-text');
+            const dismissToastBtn = document.getElementById('dismiss-toast-btn');
+
+            // --- 初始化主題 (自動偵測系統偏好) ---
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.documentElement.classList.add('dark');
+                updateThemeIcons(true);
+            }
+
+            function updateThemeIcons(isDark) {
+                if (isDark) {
+                    iconMoon.classList.add('hidden');
+                    iconSun.classList.remove('hidden');
+                } else {
+                    iconMoon.classList.remove('hidden');
+                    iconSun.classList.add('hidden');
+                }
+            }
+
+            themeToggle.addEventListener('click', () => {
+                const isDark = document.documentElement.classList.toggle('dark');
+                updateThemeIcons(isDark);
+                playInteractionSound(isDark ? 'G5' : 'C6', '16n');
+            });
+
+            // --- 互動音效與完成音效系統 (使用 Tone.js 合成清脆互動聲與療癒和弦) ---
+            let uiSynth = null;
+            async function initAudio() {
+                if (Tone.context.state !== 'running') {
+                    await Tone.start();
+                }
+                if (!uiSynth) {
+                    uiSynth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.3 }
+                    }).toDestination();
+                    uiSynth.volume.value = -10;
+                }
+            }
+
+            // 播放按鈕點擊的清脆互動音效
+            async function playInteractionSound(note = 'E5', duration = '32n') {
+                if (!isSoundEnabled) return;
+                try {
+                    await initAudio();
+                    uiSynth.triggerAttackRelease(note, duration);
+                } catch (e) {
+                    console.warn('互動音效播放受限:', e);
+                }
+            }
+
+            // 播放可愛小狗狗的「汪嗚！」雙音音效
+            async function playPuppyBark() {
+                if (!isSoundEnabled) return;
+                try {
+                    await initAudio();
+                    const now = Tone.now();
+                    uiSynth.triggerAttackRelease('G5', '32n', now);
+                    uiSynth.triggerAttackRelease('C6', '16n', now + 0.08);
+                } catch (e) {
+                    console.warn('小狗音效播放受限:', e);
+                }
+            }
+
+            // 點擊背景小狗狗的可愛互動
+            [puppy1, puppy2].forEach(dog => {
+                dog.addEventListener('click', () => {
+                    playPuppyBark();
+                    dog.classList.remove('animate-dog-hop');
+                    dog.classList.add('animate-dog-celebrate');
+                    setTimeout(() => {
+                        dog.classList.remove('animate-dog-celebrate');
+                        dog.classList.add('animate-dog-hop');
+                    }, 1000);
+                });
+            });
+
+            async function playCompletionChime() {
+                if (!isSoundEnabled) return;
+                try {
+                    await initAudio();
+                    const synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'sine' },
+                        envelope: {
+                            attack: 0.08,
+                            decay: 1.5,
+                            sustain: 0.2,
+                            release: 2.5
+                        }
+                    }).toDestination();
+                    
+                    // 降低音量使其溫柔不刺耳
+                    synth.volume.value = -8;
+
+                    const now = Tone.now();
+                    // 彈奏一組療癒的大九和弦 (Cmaj9 琶音)
+                    synth.triggerAttackRelease('C5', '2n', now);
+                    synth.triggerAttackRelease('E5', '2n', now + 0.25);
+                    synth.triggerAttackRelease('G5', '2n', now + 0.5);
+                    synth.triggerAttackRelease('B5', '1n', now + 0.75);
+                    synth.triggerAttackRelease('D6', '1n', now + 1.0);
+                } catch (e) {
+                    console.warn('音效播放受限:', e);
+                }
+            }
+
+            soundToggle.addEventListener('click', () => {
+                isSoundEnabled = !isSoundEnabled;
+                if (isSoundEnabled) {
+                    iconSoundOn.classList.remove('hidden');
+                    iconSoundOff.classList.add('hidden');
+                    playInteractionSound('A5', '16n');
+                } else {
+                    iconSoundOn.classList.add('hidden');
+                    iconSoundOff.classList.remove('hidden');
+                }
+            });
+
+            // --- 全螢幕模式切換 ---
+            fullscreenToggle.addEventListener('click', () => {
+                playInteractionSound('D5', '32n');
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen().catch(err => {
+                        console.warn(`無法進入全螢幕: ${err.message}`);
+                    });
+                } else {
+                    if (document.exitFullscreen) {
+                        document.exitFullscreen();
+                    }
+                }
+            });
+
+            // --- 格式化時間與畫面更新 ---
+            function formatTime(secs) {
+                const hrs = Math.floor(secs / 3600);
+                const mins = Math.floor((secs % 3600) / 60);
+                const s = secs % 60;
+
+                if (hrs > 0) {
+                    // 若超過一小時，顯示 HH:MM:SS 並微調字體大小避免溢出
+                    timeDisplay.classList.remove('text-[21vw]', 'sm:text-[18vw]', 'md:text-[15vw]', 'lg:text-[13.5rem]');
+                    timeDisplay.classList.add('text-[14vw]', 'sm:text-[12vw]', 'md:text-[10vw]', 'lg:text-[9.5rem]');
+                    return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+                } else {
+                    // 預設 MM:SS 超大字體
+                    timeDisplay.classList.add('text-[21vw]', 'sm:text-[18vw]', 'md:text-[15vw]', 'lg:text-[13.5rem]');
+                    timeDisplay.classList.remove('text-[14vw]', 'sm:text-[12vw]', 'md:text-[10vw]', 'lg:text-[9.5rem]');
+                    return `${String(mins).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+                }
+            }
+
+            function updateDisplay() {
+                const formatted = formatTime(remainingSeconds);
+                timeDisplay.textContent = formatted;
+                
+                // 同步更新瀏覽器分頁標題，方便切換視窗時查看
+                document.title = isRunning ? `(${formatted}) ${sessionLabel.value}` : '極簡唯美倒數計時器';
+
+                // 更新進度條寬度
+                const percentage = totalSeconds > 0 ? (remainingSeconds / totalSeconds) * 100 : 0;
+                progressBar.style.width = `${percentage}%`;
+            }
+
+            // --- 計時器控制邏輯 ---
+            function startTimer() {
+                if (remainingSeconds <= 0) return;
+                
+                playInteractionSound('C5', '16n');
+                setTimeout(() => playInteractionSound('G5', '16n'), 80);
+
+                isRunning = true;
+                endTimeTimestamp = Date.now() + remainingSeconds * 1000;
+
+                // 讓小狗狗跳動更有活力
+                puppy1.style.animationDuration = '0.75s';
+                puppy2.style.animationDuration = '0.75s';
+
+                // 更新按鈕外觀為「暫停」
+                startPauseText.textContent = '暫停';
+                iconPlay.classList.add('hidden');
+                iconPause.classList.remove('hidden');
+                hideToast();
+
+                timerInterval = setInterval(() => {
+                    const now = Date.now();
+                    const diff = Math.ceil((endTimeTimestamp - now) / 1000);
+
+                    if (diff <= 0) {
+                        remainingSeconds = 0;
+                        updateDisplay();
+                        completeTimer();
+                    } else {
+                        remainingSeconds = diff;
+                        updateDisplay();
+                    }
+                }, 200); // 每 200ms 檢查一次確保秒數跳動精準
+            }
+
+            function pauseTimer() {
+                isRunning = false;
+                clearInterval(timerInterval);
+                playInteractionSound('E4', '16n');
+                
+                // 恢復悠閒跳動節奏
+                puppy1.style.animationDuration = '1.2s';
+                puppy2.style.animationDuration = '1.2s';
+
+                startPauseText.textContent = '繼續';
+                iconPlay.classList.remove('hidden');
+                iconPause.classList.add('hidden');
+                updateDisplay();
+            }
+
+            function resetTimer() {
+                isRunning = false;
+                clearInterval(timerInterval);
+                playInteractionSound('A4', '32n');
+
+                puppy1.classList.remove('animate-dog-celebrate');
+                puppy2.classList.remove('animate-dog-celebrate');
+                puppy1.classList.add('animate-dog-hop');
+                puppy2.classList.add('animate-dog-hop');
+                puppy1.style.animationDuration = '1.2s';
+                puppy2.style.animationDuration = '1.2s';
+
+                remainingSeconds = totalSeconds;
+                startPauseText.textContent = '開始';
+                iconPlay.classList.remove('hidden');
+                iconPause.classList.add('hidden');
+                hideToast();
+                updateDisplay();
+            }
+
+            function completeTimer() {
+                isRunning = false;
+                clearInterval(timerInterval);
+                startPauseText.textContent = '開始';
+                iconPlay.classList.remove('hidden');
+                iconPause.classList.add('hidden');
+                
+                // 播放柔和提示音並顯示完成橫幅
+                playCompletionChime();
+                showToast(`「${sessionLabel.value}」倒數完成！狗狗為你歡呼 🎉`);
+                
+                // 小狗狗進入興奮慶祝大跳躍模式
+                puppy1.classList.remove('animate-dog-hop');
+                puppy2.classList.remove('animate-dog-hop');
+                puppy1.classList.add('animate-dog-celebrate');
+                puppy2.classList.add('animate-dog-celebrate');
+
+                // 讓時間數字輕微閃爍呼吸提醒
+                timeDisplay.classList.add('animate-pulse');
+                setTimeout(() => {
+                    timeDisplay.classList.remove('animate-pulse');
+                    puppy1.classList.remove('animate-dog-celebrate');
+                    puppy2.classList.remove('animate-dog-celebrate');
+                    puppy1.classList.add('animate-dog-hop');
+                    puppy2.classList.add('animate-dog-hop');
+                    puppy1.style.animationDuration = '1.2s';
+                    puppy2.style.animationDuration = '1.2s';
+                }, 5000);
+            }
+
+            // 開始/暫停按鈕點擊事件
+            startPauseBtn.addEventListener('click', () => {
+                if (isRunning) {
+                    pauseTimer();
+                } else {
+                    if (remainingSeconds === 0) {
+                        remainingSeconds = totalSeconds;
+                    }
+                    startTimer();
+                }
+            });
+
+            // 重設按鈕
+            resetBtn.addEventListener('click', resetTimer);
+
+            // 增加 1 分鐘按鈕
+            addMinBtn.addEventListener('click', () => {
+                playInteractionSound('B5', '32n');
+                totalSeconds += 60;
+                remainingSeconds += 60;
+                if (isRunning) {
+                    endTimeTimestamp += 60 * 1000;
+                }
+                clearActivePresets();
+                updateDisplay();
+            });
+
+            // --- 預設時間膠囊按鈕 ---
+            function clearActivePresets() {
+                presetBtns.forEach(btn => {
+                    btn.classList.remove('active', 'bg-stone-800', 'text-white', 'dark:bg-stone-200', 'dark:text-zinc-900', 'shadow-sm');
+                    btn.classList.add('text-stone-600', 'dark:text-stone-400');
+                });
+            }
+
+            presetBtns.forEach((btn, idx) => {
+                const scaleNotes = ['C5', 'D5', 'E5', 'G5', 'A5'];
+                btn.addEventListener('click', () => {
+                    const mins = parseInt(btn.getAttribute('data-minutes'), 10);
+                    totalSeconds = mins * 60;
+                    resetTimer();
+                    playInteractionSound(scaleNotes[idx % scaleNotes.length], '32n');
+
+                    clearActivePresets();
+                    btn.classList.add('active', 'bg-stone-800', 'text-white', 'dark:bg-stone-200', 'dark:text-zinc-900', 'shadow-sm');
+                    btn.classList.remove('text-stone-600', 'dark:text-stone-400');
+                });
+            });
+
+            // --- 自訂時間彈窗邏輯 ---
+            function openCustomModal() {
+                if (isRunning) pauseTimer();
+                playInteractionSound('F5', '32n');
+                
+                const hrs = Math.floor(remainingSeconds / 3600);
+                const mins = Math.floor((remainingSeconds % 3600) / 60);
+                const secs = remainingSeconds % 60;
+
+                inputHours.value = hrs;
+                inputMinutes.value = mins;
+                inputSeconds.value = secs;
+
+                customModal.classList.remove('hidden');
+                customModal.classList.add('flex');
+                // 觸發過渡動畫
+                requestAnimationFrame(() => {
+                    customModal.classList.remove('opacity-0');
+                    customModalCard.classList.remove('scale-95');
+                    customModalCard.classList.add('scale-100');
+                });
+                inputMinutes.focus();
+                inputMinutes.select();
+            }
+
+            function closeCustomModal() {
+                customModal.classList.add('opacity-0');
+                customModalCard.classList.remove('scale-100');
+                customModalCard.classList.add('scale-95');
+                setTimeout(() => {
+                    customModal.classList.add('hidden');
+                    customModal.classList.remove('flex');
+                }, 300);
+            }
+
+            timerContainer.addEventListener('click', openCustomModal);
+            cancelCustomBtn.addEventListener('click', closeCustomModal);
+
+            // 點擊彈窗背景關閉
+            customModal.addEventListener('click', (e) => {
+                if (e.target === customModal) closeCustomModal();
+            });
+
+            saveCustomBtn.addEventListener('click', () => {
+                const h = Math.max(0, Math.min(99, parseInt(inputHours.value, 10) || 0));
+                const m = Math.max(0, Math.min(59, parseInt(inputMinutes.value, 10) || 0));
+                const s = Math.max(0, Math.min(59, parseInt(inputSeconds.value, 10) || 0));
+
+                const newTotal = h * 3600 + m * 60 + s;
+                if (newTotal > 0) {
+                    totalSeconds = newTotal;
+                    clearActivePresets();
+                    resetTimer();
+                    playInteractionSound('C6', '16n');
+                }
+                closeCustomModal();
+            });
+
+            // --- 提示橫幅控制 ---
+            function showToast(msg) {
+                finishToastText.textContent = msg;
+                finishToast.classList.remove('opacity-0', '-translate-y-4', 'pointer-events-none');
+                finishToast.classList.add('opacity-100', 'translate-y-0');
+            }
+
+            function hideToast() {
+                finishToast.classList.add('opacity-0', '-translate-y-4', 'pointer-events-none');
+                finishToast.classList.remove('opacity-100', 'translate-y-0');
+            }
+
+            dismissToastBtn.addEventListener('click', hideToast);
+
+            // --- 鍵盤快捷鍵支援 ---
+            document.addEventListener('keydown', (e) => {
+                // 若正在輸入標籤文字或開啟自訂時間視窗，則不觸發快捷鍵
+                if (document.activeElement === sessionLabel || !customModal.classList.contains('hidden')) {
+                    if (e.key === 'Enter' && !customModal.classList.contains('hidden')) {
+                        saveCustomBtn.click();
+                    } else if (e.key === 'Escape' && !customModal.classList.contains('hidden')) {
+                        closeCustomModal();
+                    }
+                    return;
+                }
+
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    startPauseBtn.click();
+                } else if (e.key === 'r' || e.key === 'R') {
+                    resetTimer();
+                }
+            });
+
+            // 初始化畫面顯示
+            updateDisplay();
+        });
+    </script>
+</body>
+</html>
